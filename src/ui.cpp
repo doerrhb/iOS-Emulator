@@ -488,6 +488,7 @@ struct Finger {
     ImVec2 at;
 };
 constexpr int kSwipeRow = 4;         // fingers in a Shift + drag: the mouse's and three more
+constexpr int kTwoFingerSwipeRow = 2; // fingers in a Ctrl + drag: the mouse's and one more
 constexpr float kSwipeGap = 0.08f;   // between them, as a share of the screen's width
 constexpr int kMouseFinger = 1, kAltFinger = 2, kSwipeFinger = 3, kFirstKeyFinger = kSwipeFinger + kSwipeRow - 1;
 int KeyFinger(int control, int finger) { return kFirstKeyFinger + control * kMaxFingers + finger; }
@@ -643,7 +644,8 @@ private:
     bool animating_ = false;                             // this frame shows motion, so the next must follow at once
 
     // Input state for the device on screen.
-    bool touching_ = false, twoFingers_ = false, swipeRow_ = false;
+    bool touching_ = false, twoFingers_ = false;
+    int swipeRow_ = 0;
     std::map<int, ImVec2> fingers_;                      // what iOS has down: finger id -> panel position
     std::vector<HeldControl> heldControls_;              // oldest press first
     std::set<int> heldButtons_;                          // held from the keyboard
@@ -1362,9 +1364,9 @@ void DrawControl(ImDrawList *draw, const Control &control, const std::vector<ImV
 // Everything that touches the screen, gathered into one list each frame. The mouse is a finger:
 // press, drag and release on the screen. On boards with multi-touch, a key held as the drag starts
 // sets its gesture until it ends: Alt adds a second, mirrored finger (pinch and rotate), and Shift
-// turns the mouse into a row of fingers that move with it (multi-finger swipes). Alt wins if both
-// are held. In Controls mode, the keys bound to controls are fingers too. The editor's circles come
-// first, which gives them the mouse before the screen.
+// turns the mouse into a row of fingers that move with it (multi-finger swipes). Ctrl makes two,
+// Shift makes four, and Alt wins if multiple modifiers are held. In Controls mode, the keys bound
+// to controls are fingers too. The editor's circles come first, which gives them the mouse before the screen.
 void App::ScreenTouch(Session &session, ImVec2 origin, ImVec2 size, Orientation orientation, bool turned) {
     const Device &device = session.GetDevice();
     Layout &layout = keymaps_[device.id].For(orientation);
@@ -1395,7 +1397,10 @@ void App::ScreenTouch(Session &session, ImVec2 origin, ImVec2 size, Orientation 
         touching_ = true;
         const bool multiTouch = session.capabilities & QEMU_IOS_CAP_MULTITOUCH;
         twoFingers_ = ImGui::GetIO().KeyAlt && multiTouch;
-        swipeRow_ = ImGui::GetIO().KeyShift && multiTouch && !twoFingers_;
+        swipeRow_ = ImGui::GetIO().KeyCtrl ? kTwoFingerSwipeRow :
+                     ImGui::GetIO().KeyShift ? kSwipeRow : 0;
+        if (!multiTouch || twoFingers_)
+            swipeRow_ = 0;
     }
     if (!ImGui::IsItemActive() || session.paused)
         touching_ = false;
@@ -1409,10 +1414,10 @@ void App::ScreenTouch(Session &session, ImVec2 origin, ImVec2 size, Orientation 
     if (touching_ && swipeRow_) {
         // The whole row shifts in from the edges, so it keeps its spacing. It's centred on the cursor,
         // which leaves every finger, the mouse's too, beside it.
-        const float half = (kSwipeRow - 1) * kSwipeGap / 2;
+        const float half = (swipeRow_ - 1) * kSwipeGap / 2;
         const float left = std::clamp(x, half, 1 - half) - half;
         awayFromCursor(kMouseFinger, ImVec2(left, y));
-        for (int i = 1; i < kSwipeRow; i++)
+        for (int i = 1; i < swipeRow_; i++)
             awayFromCursor(kSwipeFinger + i - 1, ImVec2(left + i * kSwipeGap, y));
     } else if (touching_) {
         fingers.push_back({kMouseFinger, ImVec2(x, y)});
@@ -2267,7 +2272,7 @@ void App::SettingsPage() {
 
     ImGui::Spacing();
     DimText("CONTROLS");
-    ImGui::BulletText("Click and drag on the screen to touch. Hold Alt while dragging to pinch or rotate, or Shift to swipe with four fingers.");
+    ImGui::BulletText("Click and drag on the screen to touch. Hold Alt while dragging to pinch or rotate, Ctrl to swipe with two fingers, or Shift to swipe with four fingers.");
     ImGui::BulletText("The device's buttons work: click Home, Sleep/Wake or the volume keys (hold them as on the real one).");
     if (settings_.ShortcutsTakeCtrl()) {
         ImGui::BulletText(settings_.keyboard == KeyboardMode::Typing
