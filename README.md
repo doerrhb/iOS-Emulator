@@ -7,6 +7,12 @@ terminal, app installs, the system log and SSH, so tweaks can be built and teste
 
 It is heavily WIP and still has bugs.
 
+## About this fork
+
+This repository is a fork of [mada-02/iOS-Emulator](https://github.com/mada-02/iOS-Emulator), a Windows desktop iOS emulator. It carries forward that project's existing emulator, firmware-preparation and developer-tool features; those foundations include work from [LightTouch](https://github.com/blake-lucas/LightTouch), as credited below. This is an independent fork, not an official release of either project.
+
+The `ctrl-two-finger-swipe` branch is intentionally a small change from its parent project: it adds **Ctrl** + drag to send two touch points together, so a mouse can perform a two-finger swipe. **Alt** + drag remains pinch/rotate, and **Shift** + drag remains a four-finger swipe. It does not represent a broader change to supported platforms or device compatibility.
+
 ## Requirements
 
 - Windows 10 (1903 or later) or 11, 64-bit
@@ -28,6 +34,7 @@ It is heavily WIP and still has bugs.
    | --- | --- |
    | Click, drag | Tap, swipe |
    | Alt + drag | Pinch or rotate with two fingers |
+   | Ctrl + drag | Swipe with two fingers |
    | Shift + drag | Swipe with four fingers in a row (iPad multitasking gestures, on iOS versions that have them) |
    | H / P | Home / Sleep-Wake (held while the key is) |
    | + / - | Volume |
